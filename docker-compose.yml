@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fintracker-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fintracker_db
+      POSTGRES_USER: fintracker
+      POSTGRES_PASSWORD: fintracker_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fintracker -d fintracker_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./fintracker-api
+      dockerfile: Dockerfile
+    container_name: fintracker-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: fintracker_db
+      DB_USERNAME: fintracker
+      DB_PASSWORD: fintracker_secret
+      JWT_SECRET: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      CLIENT_URL: http://localhost:3000
+
+  client:
+    build:
+      context: ./fintracker-client
+      dockerfile: Dockerfile
+    container_name: fintracker-client
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
+volumes:
+  postgres_data:
